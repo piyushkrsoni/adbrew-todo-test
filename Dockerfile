@@ -1,5 +1,8 @@
 # set base image (host OS)
-FROM python:3.8
+FROM python:3.8-bullseye
+
+# Debian 11 is end of life and its security repository is gone, so use only the main repository
+RUN sed -i '/bullseye-security/d' /etc/apt/sources.list
 
 RUN rm /bin/sh && ln -s /bin/bash /bin/sh
 
@@ -21,7 +24,7 @@ RUN apt-get install -y mongodb-org
 RUN apt-get install -y yarn
 
 # Install PIP
-RUN easy_install pip
+# pip already ships with the python base image (easy_install no longer exists)
 
 
 ENV ENV_TYPE staging

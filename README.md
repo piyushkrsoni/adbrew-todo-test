@@ -96,6 +96,8 @@ Everything has a default. To change a value, add it under `environment:` of the 
 - **How the API finds Mongo.** The `Dockerfile` sets `MONGO_HOST=mongo` and `MONGO_PORT=27017`, and `views.py` builds the connection string from them. `mongo` is the service name, which Docker resolves to that container (`links`).
 - **Where data lives.** Mongo writes to `/data/db`, mounted from `${ADBREW_CODEBASE_PATH}/db`, so todos survive `docker-compose down`. That folder is in `.gitignore`.
 - **`PYTHONPATH`** includes `/src/`, so Django's `rest` package is importable from `/src/rest`.
+- **Changes made to the Dockerfile.** The original no longer builds. `python:3.8` now points to Debian 12, which has no `libssl1.1` (MongoDB 4.4 needs it), so the base image is pinned to `python:3.8-bullseye`. Debian 11's security repository has been removed, so that line is dropped from `sources.list`. `easy_install pip` is removed because `pip` already ships with the image.
+- **Apple Silicon.** Build with `export DOCKER_DEFAULT_PLATFORM=linux/amd64`, because MongoDB 4.4 is only packaged for amd64.
 - **For production** you would use separate images (the official `mongo` image, a built React bundle), a real WSGI server instead of `runserver`, and managed storage. The single shared image is simple, but heavy.
 
 ---
