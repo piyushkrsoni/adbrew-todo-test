@@ -1,3 +1,105 @@
+# TODO app: solution notes
+
+A TODO list on the provided Docker setup. React (hooks only) talks to a Django API, and all data lives in MongoDB (no Django models, serializers or SQLite).
+
+```
+React (:3000)  --GET/POST /todos-->  Django (:8000)  -->  MongoDB (:27017)
+```
+
+- `GET /todos` returns the todos, newest first. `POST /todos` with `{"description": "..."}` creates one and returns `201`. Both `/todos` and `/todos/` work.
+- Errors are JSON: `400` invalid input, `413` body too large, `415` not JSON, `503` database unavailable, `500` anything else. Database details go to the server log, never to the client.
+- After a todo is created the UI fetches the list again, so the page always shows what MongoDB holds.
+
+## Design
+
+Each layer depends only on the one below it, and only through a small interface.
+
+```
+TodoListView (HTTP)  ->  TodoService (rules)  ->  TodoRepository (interface)  <-  MongoTodoRepository
+```
+
+| Principle | Where |
+| --- | --- |
+| Single responsibility | `views.py` handles HTTP, `validators.py` checks the request shape, `services.py` holds the rules, `repository.py` is the only code that touches MongoDB, `config.py` reads settings. |
+| Open/closed | A new storage (Postgres, in memory) is a new `TodoRepository` class. The service and the view do not change. |
+| Liskov substitution | `FakeTodoRepository` in the tests replaces `MongoTodoRepository` without the service noticing. |
+| Interface segregation | `TodoRepository` has two methods, only what the service needs. |
+| Dependency inversion and injection | The service gets a `TodoRepository`, the view gets a service (`as_view(service=...)`). `views.py` is the only place that wires real objects together. |
+| Errors at the boundary | The repository turns `PyMongoError` into `StorageError`, so nothing above it knows which database is used. `handle_exception` in the view maps errors to responses in one place. |
+| Config over constants | `config.py` and `config.js` read environment variables with defaults and validate them at start-up. |
+
+The React side follows the same idea: `api/` (HTTP), `hooks/useTodos` (state and actions), `components/` (UI only). The hook takes the API as an argument, so tests pass a fake one.
+
+## Layout
+
+```
+src/rest/rest/
+  config.py       settings from environment variables
+  errors.py       ValidationError, StorageError
+  entities.py     Todo
+  validators.py   request shape checks
+  services.py     TodoService
+  repository.py   TodoRepository interface, MongoTodoRepository
+  views.py        TodoListView and the wiring
+  tests/          unit and view tests
+src/app/src/
+  config.js       REACT_APP_* settings
+  api/            fetch client and todo calls
+  hooks/          useTodos
+  components/     TodoForm, TodoList
+  App.test.js, api/client.test.js
+```
+
+## Run
+
+```bash
+export ADBREW_CODEBASE_PATH="$(pwd)/src"
+docker-compose build
+docker-compose up -d
+docker ps                      # api, app and mongo should be listed
+curl localhost:8000/todos
+```
+
+Open http://localhost:3000.
+
+Tests:
+
+```bash
+docker exec -it api bash -c "cd /src/rest && python manage.py test"
+docker exec -it app bash -c "cd /src/app && CI=true yarn test"
+```
+
+## Configuration
+
+Everything has a default. To change a value, add it under `environment:` of the service in `docker-compose.yml`.
+
+| API variable | Default | Meaning |
+| --- | --- | --- |
+| `MAX_DESCRIPTION_LENGTH` | `500` | Longest todo text |
+| `MAX_BODY_BYTES` | `10000` | Largest request body |
+| `TODOS_COLLECTION` | `todos` | Mongo collection |
+| `LIST_SORT_FIELD`, `LIST_SORT_DESC` | `_id`, `true` | List order |
+| `LIST_LIMIT` | `100` | Most todos returned |
+
+| App variable | Default |
+| --- | --- |
+| `REACT_APP_API_BASE_URL` | `http://localhost:8000` |
+| `REACT_APP_TODOS_PATH` | `/todos/` |
+| `REACT_APP_MAX_DESCRIPTION_LENGTH` | `500` |
+| `REACT_APP_REQUEST_TIMEOUT_MS` | `8000` |
+
+## How the Docker setup works
+
+- **One image, three containers.** The `Dockerfile` builds a single image: Python 3.8, the packages from `requirements.txt`, Node with Yarn, and MongoDB 4.4. `docker-compose.yml` starts it three times (`build: .`), each with a different `command`: Django's `runserver` for `api`, `yarn install && yarn start` for `app`, and `mongod` for `mongo`.
+- **The code is mounted, not copied.** `${ADBREW_CODEBASE_PATH}:/src` is a bind mount. Edits on the host show up inside the containers at once, so Django and React reload without a rebuild. Only a change to `Dockerfile` or `requirements.txt` needs `docker-compose build`.
+- **Ports.** `8000:8000` and `3000:3000` publish the containers to the host, and `27017:27017` lets tools such as Compass reach Mongo.
+- **How the API finds Mongo.** The `Dockerfile` sets `MONGO_HOST=mongo` and `MONGO_PORT=27017`, and `views.py` builds the connection string from them. `mongo` is the service name, which Docker resolves to that container (`links`).
+- **Where data lives.** Mongo writes to `/data/db`, mounted from `${ADBREW_CODEBASE_PATH}/db`, so todos survive `docker-compose down`. That folder is in `.gitignore`.
+- **`PYTHONPATH`** includes `/src/`, so Django's `rest` package is importable from `/src/rest`.
+- **For production** you would use separate images (the official `mongo` image, a built React bundle), a real WSGI server instead of `runserver`, and managed storage. The single shared image is simple, but heavy.
+
+---
+
 # NOTE: DO NOT FORK THIS REPOSITORY. CLONE AND SETUP A STANDALONE REPOSITORY.
 
 # Adbrew Test!
