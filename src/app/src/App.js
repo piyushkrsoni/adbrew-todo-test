@@ -1,26 +1,27 @@
 import './App.css';
-import logo from './logo.svg';
+import TodoForm from './components/TodoForm';
+import TodoList from './components/TodoList';
+import useTodos from './hooks/useTodos';
 
+// `api` is optional. When it is not given, the hook uses the real API.
+export function App({ api }) {
+  const { todos, loading, error, addTodo } = useTodos(api);
 
-export function App() {
   return (
     <div className="App">
       <div>
         <h1>List of TODOs</h1>
-        <li>Learn Docker</li>
-        <li>Learn React</li>
+        {loading && <p>Loading...</p>}
+        {error && (
+          <p role="alert" style={{ color: 'red' }}>
+            {error}
+          </p>
+        )}
+        {!loading && <TodoList todos={todos} />}
       </div>
       <div>
         <h1>Create a ToDo</h1>
-        <form>
-          <div>
-            <label for="todo">ToDo: </label>
-            <input type="text" />
-          </div>
-          <div style={{"marginTop": "5px"}}>
-            <button>Add ToDo!</button>
-          </div>
-        </form>
+        <TodoForm onAdd={addTodo} />
       </div>
     </div>
   );
