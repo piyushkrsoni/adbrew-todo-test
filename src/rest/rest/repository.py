@@ -1,0 +1,53 @@
+"""Storage for todos: an interface and its MongoDB implementation."""
+from abc import ABC, abstractmethod
+from datetime import datetime, timezone
+from typing import List
+
+from pymongo import ASCENDING, DESCENDING
+from pymongo.errors import PyMongoError
+
+from .entities import Todo
+from .errors import StorageError
+
+
+class TodoRepository(ABC):
+    """What the service needs from a storage. Any database can implement it."""
+
+    @abstractmethod
+    def list(self) -> List[Todo]:
+        ...
+
+    @abstractmethod
+    def create(self, description: str) -> Todo:
+        ...
+
+
+class MongoTodoRepository(TodoRepository):
+    def __init__(self, db, collection, sort_field, descending, limit):
+        self._collection = db[collection]
+        self._sort = (sort_field, DESCENDING if descending else ASCENDING)
+        self._limit = limit
+
+    def list(self):
+        try:
+            cursor = self._collection.find().sort(*self._sort).limit(self._limit)
+            return [self._to_todo(doc) for doc in cursor]
+        except PyMongoError as exc:
+            raise StorageError("could not list todos") from exc
+
+    def create(self, description):
+        doc = {"description": description, "created_at": datetime.now(timezone.utc)}
+        try:
+            result = self._collection.insert_one(doc)
+        except PyMongoError as exc:
+            raise StorageError("could not create todo") from exc
+        doc["_id"] = result.inserted_id
+        return self._to_todo(doc)
+
+    @staticmethod
+    def _to_todo(doc):
+        return Todo(
+            id=str(doc["_id"]),
+            description=doc["description"],
+            created_at=doc.get("created_at"),
+        )
