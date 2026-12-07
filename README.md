@@ -52,22 +52,39 @@ src/app/src/
 
 ## Run
 
-```bash
-export ADBREW_CODEBASE_PATH="$(pwd)/src"
+You need Docker (Docker Desktop on Mac or Windows) and Git. The commands below work on Mac, Linux and Windows. Only the way to set an environment variable differs, so pick your shell.
+
+1. Set the code path. Run this inside the cloned folder.
+
+| Shell | Command |
+| --- | --- |
+| Mac, Linux, Git Bash, WSL | `export ADBREW_CODEBASE_PATH="$(pwd)/src"` |
+| Windows PowerShell | `$env:ADBREW_CODEBASE_PATH = "$(Get-Location)\src"` |
+| Windows cmd | `set ADBREW_CODEBASE_PATH=%cd%\src` |
+
+2. Build and start (these are the same in every shell):
+
+```
 docker-compose build
 docker-compose up -d
-docker ps                      # api, app and mongo should be listed
+docker ps
 curl localhost:8000/todos
 ```
 
-Open http://localhost:3000.
+`docker ps` should list `api`, `app` and `mongo`. In Windows PowerShell, use `curl.exe` instead of `curl`. `docker compose` (with a space) works the same as `docker-compose`.
 
-Tests:
+3. Open http://localhost:3000. The first start of `app` takes a few minutes while it downloads the packages.
 
-```bash
+ARM computers (Apple Silicon Macs, Windows on ARM): MongoDB 4.4 is only packaged for amd64, so also set `DOCKER_DEFAULT_PLATFORM=linux/amd64` the same way as the variable above, before `docker-compose build`.
+
+Tests (same in every shell):
+
+```
 docker exec -it api bash -c "cd /src/rest && python manage.py test"
 docker exec -it app bash -c "cd /src/app && CI=true yarn test"
 ```
+
+Stop everything with `docker-compose down`.
 
 ## Configuration
 
@@ -90,16 +107,12 @@ Everything has a default. To change a value, add it under `environment:` of the 
 
 ## How the Docker setup works
 
-- **One image, three containers.** The `Dockerfile` builds a single image: Python 3.8, the packages from `requirements.txt`, Node with Yarn, and MongoDB 4.4. `docker-compose.yml` starts it three times (`build: .`), each with a different `command`: Django's `runserver` for `api`, `yarn install && yarn start` for `app`, and `mongod` for `mongo`.
-- **The code is mounted, not copied.** `${ADBREW_CODEBASE_PATH}:/src` is a bind mount. Edits on the host show up inside the containers at once, so Django and React reload without a rebuild. Only a change to `Dockerfile` or `requirements.txt` needs `docker-compose build`.
-- **Ports.** `8000:8000` and `3000:3000` publish the containers to the host, and `27017:27017` lets tools such as Compass reach Mongo.
-- **How the API finds Mongo.** The `Dockerfile` sets `MONGO_HOST=mongo` and `MONGO_PORT=27017`, and `views.py` builds the connection string from them. `mongo` is the service name, which Docker resolves to that container (`links`).
+- **One image, three containers.** The `Dockerfile` builds a single image with Python 3.8, the packages from `requirements.txt`, Node with Yarn, and MongoDB 4.4. `docker-compose.yml` starts it three times, each with its own `command`: Django `runserver` for `api`, `yarn install && yarn start` for `app`, and `mongod` for `mongo`.
+- **The code is mounted, not copied.** `${ADBREW_CODEBASE_PATH}:/src` is a bind mount, so edits on your computer show up in the containers at once and Django and React reload without a rebuild. Only a change to `Dockerfile` or `requirements.txt` needs `docker-compose build`.
+- **Ports.** `8000` (API), `3000` (React) and `27017` (Mongo) are published to your computer.
+- **How the API finds Mongo.** The `Dockerfile` sets `MONGO_HOST=mongo` and `MONGO_PORT=27017`, and `views.py` builds the connection string from them. `mongo` is the service name, which Docker resolves to that container.
 - **Where data lives.** Mongo writes to `/data/db`, mounted from `${ADBREW_CODEBASE_PATH}/db`, so todos survive `docker-compose down`. That folder is in `.gitignore`.
-- **`PYTHONPATH`** includes `/src/`, so Django's `rest` package is importable from `/src/rest`.
 - **Changes made to the Dockerfile.** The original no longer builds. `python:3.8` now points to Debian 12, which has no `libssl1.1` (MongoDB 4.4 needs it), so the base image is pinned to `python:3.8-bullseye`. Debian 11's security repository has been removed, so that line is dropped from `sources.list`. `easy_install pip` is removed because `pip` already ships with the image.
-- **Apple Silicon.** Build with `export DOCKER_DEFAULT_PLATFORM=linux/amd64`, because MongoDB 4.4 is only packaged for amd64.
-- **Changes made to the Dockerfile.** The original no longer builds. `python:3.8` now points to Debian 12, which has no `libssl1.1` (MongoDB 4.4 needs it), so the base image is pinned to `python:3.8-bullseye`. Debian 11's security repository has been removed, so that line is dropped from `sources.list`. `easy_install pip` is removed because `pip` already ships with the image.
-- **Apple Silicon.** Build with `export DOCKER_DEFAULT_PLATFORM=linux/amd64`, because MongoDB 4.4 is only packaged for amd64.
 - **For production** you would use separate images (the official `mongo` image, a built React bundle), a real WSGI server instead of `runserver`, and managed storage. The single shared image is simple, but heavy.
 
 ---
