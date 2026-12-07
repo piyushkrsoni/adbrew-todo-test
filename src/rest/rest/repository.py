@@ -36,7 +36,10 @@ class MongoTodoRepository(TodoRepository):
             raise StorageError("could not list todos") from exc
 
     def create(self, description):
-        doc = {"description": description, "created_at": datetime.now(timezone.utc)}
+        now = datetime.now(timezone.utc)
+        # MongoDB keeps milliseconds only, so cut the same here to return what is stored.
+        created_at = now.replace(microsecond=now.microsecond // 1000 * 1000)
+        doc = {"description": description, "created_at": created_at}
         try:
             result = self._collection.insert_one(doc)
         except PyMongoError as exc:
@@ -46,8 +49,12 @@ class MongoTodoRepository(TodoRepository):
 
     @staticmethod
     def _to_todo(doc):
+        created_at = doc.get("created_at")
+        if created_at is not None and created_at.tzinfo is None:
+            # MongoDB hands datetimes back without a timezone, but they are stored as UTC.
+            created_at = created_at.replace(tzinfo=timezone.utc)
         return Todo(
             id=str(doc["_id"]),
             description=doc["description"],
-            created_at=doc.get("created_at"),
+            created_at=created_at,
         )
