@@ -1,0 +1,13 @@
+# Created by the docker-compose volumes (ADBREW_CODEBASE_PATH)
+src/db/
+src/tmp/
+
+# Dependencies and build output
+node_modules/
+build/
+
+# Python
+__pycache__/
+*.pyc
+
+.DS_Store
