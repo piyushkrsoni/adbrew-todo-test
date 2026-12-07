@@ -3,7 +3,7 @@ import TodoForm from './components/TodoForm';
 import TodoList from './components/TodoList';
 import useTodos from './hooks/useTodos';
 
-// `api` is optional. When it is not given, the hook uses the real API.
+// `api` is optional. By default the real API is used.
 export function App({ api }) {
   const { todos, loading, error, addTodo } = useTodos(api);
 

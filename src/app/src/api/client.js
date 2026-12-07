@@ -8,12 +8,12 @@ export class ApiError extends Error {
   }
 }
 
-// Every HTTP call goes through here, so timeouts and error handling live in one place.
+// All HTTP calls go through here, so timeout and errors are handled in one place.
 export async function request(path, { signal, timeoutMs = config.requestTimeoutMs, ...options } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  // Also honour a cancellation coming from the caller (for example on unmount).
+  // Also stop if the caller cancels (for example on unmount).
   if (signal) {
     signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
@@ -26,7 +26,7 @@ export async function request(path, { signal, timeoutMs = config.requestTimeoutM
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      // The API answers {"error": "..."}; DRF's own errors use {"detail": "..."}.
+      // Our API sends {"error": "..."}, DRF errors send {"detail": "..."}.
       const message = (data && (data.error || data.detail)) || `Request failed (${res.status})`;
       throw new ApiError(message, res.status);
     }

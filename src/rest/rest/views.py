@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 mongo_uri = 'mongodb://' + os.environ["MONGO_HOST"] + ':' + os.environ["MONGO_PORT"]
 db = MongoClient(mongo_uri)['test_db']
 
-# The only place where the pieces are wired together.
+# The only place where the pieces are connected.
 todo_service = TodoService(
     MongoTodoRepository(
         db,
@@ -40,10 +40,10 @@ def todo_to_dict(todo):
 
 
 class TodoListView(APIView):
-    # Only JSON bodies are accepted. Anything else gets 415 from DRF.
+    # Only JSON is accepted. Other types get 415.
     parser_classes = [JSONParser]
 
-    # Injected in urls.py, so the view does not depend on a concrete service.
+    # Set in urls.py, so the view does not depend on a concrete service.
     service = None
     max_body_bytes = config.max_body_bytes
 
@@ -57,12 +57,12 @@ class TodoListView(APIView):
         return Response(todo_to_dict(todo), status=status.HTTP_201_CREATED)
 
     def handle_exception(self, exc):
-        """One place that turns errors into JSON responses."""
+        """Turn errors into JSON responses, in one place."""
         if isinstance(exc, ValidationError):
             return Response({"error": exc.message}, status=exc.status)
 
         if isinstance(exc, StorageError):
-            # Log the details, but do not leak them to the client.
+            # Log the details, do not send them to the client.
             logger.error("Storage error while handling /todos", exc_info=exc)
             return Response(
                 {"error": "Database unavailable, please try again"},
@@ -70,8 +70,8 @@ class TodoListView(APIView):
             )
 
         try:
-            # DRF's own errors (bad JSON, wrong content type, 405...) become
-            # proper responses here. Anything unknown is re-raised by DRF.
+            # DRF's own errors (bad JSON, 405...) are handled here.
+            # Unknown errors are raised again and caught below.
             return super().handle_exception(exc)
         except Exception:
             logger.exception("Unexpected error while handling /todos")

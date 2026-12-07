@@ -1,9 +1,7 @@
-"""Runtime configuration for the todos API.
+"""Settings for the todos API, read from environment variables.
 
-Every tunable value lives here and is read from environment variables, with
-safe defaults. The config is loaded and validated once, when this module is
-first imported, so a bad value stops the server at start-up instead of
-failing on a request later.
+Each one has a default. Values are checked once at start-up, so a wrong
+value stops the server early instead of failing later on a request.
 """
 import os
 from dataclasses import dataclass

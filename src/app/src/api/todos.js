@@ -9,5 +9,5 @@ export const createTodo = (description) =>
     body: JSON.stringify({ description }),
   });
 
-// The set of calls the UI needs. The hook depends on this shape, not on fetch.
+// The calls the UI needs. The hook depends on this, not on fetch.
 export const todosApi = { fetchTodos, createTodo };

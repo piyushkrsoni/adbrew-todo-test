@@ -1,7 +1,5 @@
-// All tunable values live here and come from environment variables
-// (Create React App exposes the ones that start with REACT_APP_).
-// Note: they are read when the dev server starts, so restart the `app`
-// container after changing them.
+// Settings come from environment variables (names start with REACT_APP_).
+// Restart the `app` container after changing them.
 const toInt = (value, fallback) => {
   const n = parseInt(value, 10);
   return Number.isNaN(n) ? fallback : n;

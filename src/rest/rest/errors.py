@@ -1,8 +1,8 @@
-"""Errors shared by the layers of the todos API."""
+"""Errors used by the layers of the todos API."""
 
 
 class ValidationError(Exception):
-    """The client sent something invalid. Carries the HTTP status to answer with."""
+    """The client sent bad input. Carries the HTTP status to return."""
 
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -11,4 +11,4 @@ class ValidationError(Exception):
 
 
 class StorageError(Exception):
-    """The storage backend failed. Hides which database is used."""
+    """The database failed. Hides which database is used."""

@@ -1,10 +1,10 @@
-"""Checks on the shape of an incoming HTTP request."""
+"""Checks on the shape of an incoming request."""
 from .errors import ValidationError
 
 
 def read_description(request, max_body_bytes):
-    """Return the raw "description" string from a POST /todos request."""
-    # Check the declared size before the body is parsed.
+    """Return the "description" text from a POST /todos request."""
+    # Check the size first.
     try:
         content_length = int(request.META.get("CONTENT_LENGTH") or 0)
     except ValueError:
@@ -12,7 +12,7 @@ def read_description(request, max_body_bytes):
     if content_length > max_body_bytes:
         raise ValidationError("Request body too large", 413)
 
-    # The view's JSONParser has already rejected bodies that are not valid JSON.
+    # JSONParser has already rejected invalid JSON.
     payload = request.data
     if not isinstance(payload, dict):
         raise ValidationError("Body must be a JSON object")
